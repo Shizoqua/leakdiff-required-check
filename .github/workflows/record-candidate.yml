@@ -1,0 +1,56 @@
+# Step 1 of 2. Records the pull request's pipeline as the candidate run. It is not trusted.
+#
+# This workflow comes from the pull request, so a pull request can change it. It only runs the
+# pull request's pipeline and uploads the run file it wrote. It has a read-only token and no
+# secrets, and it decides nothing. The result comes from leakdiff-check.yml, which runs from main.
+#
+# The labels, questions and documents come from the base branch. If a pull request changes how
+# they are read, the run no longer matches the labels on main, and the check gives INCOMPLETE.
+
+name: Record candidate run
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    name: Record the candidate run
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the base branch (labels, questions and documents)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+
+      - name: Check out the pull request (the pipeline)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: candidate
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install LeakDiff
+        run: python -m pip install --disable-pip-version-check leakdiff==0.4.1
+
+      - name: Record the pull request's pipeline
+        run: >-
+          python candidate/pipeline/record_run.py --data base/leakdiff
+          --settings candidate/pipeline/settings.json --run-id candidate --out out/candidate.jsonl
+
+      - name: Upload the run file
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: candidate-run
+          path: out/candidate.jsonl
+          if-no-files-found: error
+          retention-days: 7

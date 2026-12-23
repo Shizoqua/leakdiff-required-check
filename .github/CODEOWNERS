@@ -1,0 +1,4 @@
+# Changes to the workflows or to what the check trusts need the owner's review.
+# Turn on "Require review from Code Owners" in the ruleset for main.
+/.github/ @Shizoqua
+/leakdiff/ @Shizoqua
